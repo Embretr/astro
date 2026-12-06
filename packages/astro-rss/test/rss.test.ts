@@ -237,6 +237,54 @@ describe('getRssString', () => {
 		assert.ok(str.includes('https://example.com/php<'));
 	});
 
+	it('preserves the query string and fragment of relative item URLs', async () => {
+		const links = ['/post?utm_source=rss', '/post#comments', '/go?to=https://example.org/page'];
+		const items = links.map((link) => ({
+			title: 'Post',
+			link,
+			commentsUrl: link,
+			enclosure: { url: link, length: 0, type: 'audio/mpeg' },
+		}));
+
+		const withSlash = await getRssString({ title, description, site, items });
+		const withoutSlash = await getRssString({
+			title,
+			description,
+			site,
+			items,
+			trailingSlash: false,
+		});
+
+		for (const expected of [
+			'https://example.com/post/?utm_source=rss',
+			'https://example.com/post/#comments',
+			'https://example.com/go/?to=https://example.org/page',
+		]) {
+			assert.ok(withSlash.includes(`<link>${expected}</link>`), expected);
+			assert.ok(withSlash.includes(`<comments>${expected}</comments>`), expected);
+			assert.ok(withSlash.includes(`<enclosure url="${expected}"`), expected);
+		}
+		for (const expected of [
+			'https://example.com/post?utm_source=rss',
+			'https://example.com/post#comments',
+			'https://example.com/go?to=https://example.org/page',
+		]) {
+			assert.ok(withoutSlash.includes(`<link>${expected}</link>`), expected);
+		}
+	});
+
+	it('removes the trailing slash before the query string when trailingSlash is false', async () => {
+		const str = await getRssString({
+			title,
+			description,
+			site,
+			items: [{ title: 'Post', link: '/post/?utm_source=rss' }],
+			trailingSlash: false,
+		});
+
+		assert.ok(str.includes('<link>https://example.com/post?utm_source=rss</link>'));
+	});
+
 	it('Deprecated import.meta.glob mapping still works', async () => {
 		const globResult = {
 			'./posts/php.md': () =>

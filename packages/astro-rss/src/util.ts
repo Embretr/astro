@@ -6,20 +6,25 @@ export function createCanonicalURL(
 	trailingSlash?: RSSOptions['trailingSlash'],
 	base?: string,
 ): string {
-	let pathname = url.replace(/\/index.html$/, ''); // index.html is not canonical
-	if (!getUrlExtension(url)) {
+	// Only the path is normalized; the query string and fragment are kept as-is
+	const suffixIndex = url.search(/[?#]/);
+	const path = suffixIndex === -1 ? url : url.slice(0, suffixIndex);
+	const suffix = suffixIndex === -1 ? '' : url.slice(suffixIndex);
+
+	let pathname = path.replace(/\/index.html$/, ''); // index.html is not canonical
+	if (!getUrlExtension(path)) {
 		// add trailing slash if there’s no extension or `trailingSlash` is true
 		pathname = pathname.replace(/\/*$/, '/');
 	}
 
 	pathname = pathname.replace(/\/+/g, '/'); // remove duplicate slashes (URL() won’t)
 
-	const canonicalUrl = new URL(pathname, base).href;
+	let canonicalUrl = new URL(pathname, base).href;
 	if (trailingSlash === false) {
 		// remove the trailing slash
-		return canonicalUrl.replace(/\/*$/, '');
+		canonicalUrl = canonicalUrl.replace(/\/*$/, '');
 	}
-	return canonicalUrl;
+	return suffix ? new URL(suffix, canonicalUrl).href : canonicalUrl;
 }
 
 /** Check if a URL is already valid */
